@@ -1,0 +1,18 @@
+{
+  "name": "sahay-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sahay.ai inclusive AI language learning tutor monorepo",
+  "packageManager": "pnpm@9.15.5",
+  "scripts": {
+    "web:dev": "pnpm --filter @sahay/web dev",
+    "web:build": "pnpm --filter @sahay/web build",
+    "web:lint": "pnpm --filter @sahay/web lint",
+    "web:type-check": "pnpm --filter @sahay/web type-check",
+    "server:dev": "cd apps/server && uvicorn src.main:app --reload",
+    "server:lint": "ruff check apps/server",
+    "server:type-check": "mypy apps/server/src",
+    "type-check": "pnpm web:type-check && pnpm server:type-check",
+    "lint": "pnpm web:lint && pnpm server:lint"
+  }
+}
