@@ -1,5 +1,6 @@
 import os
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,6 +9,8 @@ from src.routes.health import router as health_router
 from src.routes.practice import router as practice_router
 from src.routes.voice import router as voice_router
 from src.security.rate_limit import rate_limit_middleware
+
+load_dotenv()
 
 app = FastAPI(
     title="Sahay.ai API",

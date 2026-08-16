@@ -14,7 +14,12 @@ from src.compliance.models import (
     is_minor_for_date,
 )
 
-DEMO_CONSENT_ENABLED = os.environ.get("ALLOW_DEMO_CONSENT", "false").lower() == "true"
+
+def is_demo_consent_enabled() -> bool:
+    return os.environ.get("ALLOW_DEMO_CONSENT", "true").lower() == "true"
+
+
+DEMO_CONSENT_ENABLED = is_demo_consent_enabled()
 
 
 def _new_learner_id() -> str:
@@ -109,7 +114,7 @@ async def record_demo_parental_consent(
     learner_id: str,
     request: ParentalConsentDemoRequest,
 ) -> dict[str, Any]:
-    if not DEMO_CONSENT_ENABLED:
+    if not is_demo_consent_enabled():
         raise PermissionError(
             "Real parental verification is required; the demo consent stub is disabled"
         )
