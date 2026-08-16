@@ -8,6 +8,8 @@ from typing import Any
 
 import asyncpg  # type: ignore[import-untyped]
 
+from src.security.authorization import tracking_allowed
+
 logger = logging.getLogger(__name__)
 
 FILLERS = re.compile(r"\b(um+|uh+|er+|like|you know|actually)\b", re.I)
@@ -39,6 +41,7 @@ class CognitiveLoadState:
     mode: str
     database_url: str
     connection: Any
+    session_length: str = "standard"
     started_at: float = field(default_factory=time.perf_counter)
     last_user_turn_at: float | None = None
     last_agent_finished_at: float | None = None
@@ -48,8 +51,15 @@ class CognitiveLoadState:
     disfluency_samples: list[int] = field(default_factory=list)
     baseline_ready: bool = False
     high_load: bool = False
-    next_break_at: float = 180.0
+    next_break_at: float = field(init=False)
     segment_index: int = 1
+
+    def __post_init__(self) -> None:
+        self.next_break_at = self.segment_duration_seconds
+
+    @property
+    def segment_duration_seconds(self) -> float:
+        return 120.0 if self.session_length == "micro" else 180.0
 
     def note_agent_finished(self) -> None:
         self.last_agent_finished_at = time.perf_counter()
@@ -97,7 +107,7 @@ class CognitiveLoadState:
         if elapsed < self.next_break_at:
             return False
         self.segment_index += 1
-        self.next_break_at += 180.0
+        self.next_break_at += self.segment_duration_seconds
         return True
 
     def _crosses_baseline(self) -> bool:
@@ -151,6 +161,14 @@ class CognitiveLoadState:
         return sum(recent) / max(1, len(recent))
 
 
+async def _tracking_allowed(database_url: str, learner_id: str) -> bool:
+    try:
+        return await tracking_allowed(database_url, learner_id)
+    except Exception:
+        logger.exception("Unable to check tracking consent")
+        return False
+
+
 async def log_adaptation_event(
     database_url: str,
     session_id: str,
@@ -160,6 +178,8 @@ async def log_adaptation_event(
     reason: str,
     metrics: dict[str, Any],
 ) -> None:
+    if not await _tracking_allowed(database_url, learner_id):
+        return
     try:
         connection = await asyncpg.connect(database_url)
         try:

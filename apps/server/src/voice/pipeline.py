@@ -1,11 +1,14 @@
 import logging
+import os
 
 from openai import AsyncOpenAI
 from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
+from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
@@ -41,6 +44,8 @@ async def _run_voice_bot(
     learner_id: str = "demo-learner",
     mode: str = "standard",
     tts_speed: float = 1.0,
+    session_length: str = "standard",
+    spelling_penalty_enabled: bool = True,
 ) -> None:
     """Run one bidirectional WebRTC conversation with Pipecat."""
     if not config.stt_api_key or not config.llm_api_key:
@@ -60,7 +65,12 @@ async def _run_voice_bot(
         settings=OpenAILLMService.Settings(
             model=config.llm_model,
             system_instruction=config.system_prompt(
-                selected_language, level, mode=mode, tts_speed=tts_speed
+                selected_language,
+                level,
+                mode=mode,
+                tts_speed=tts_speed,
+                session_length=session_length,
+                spelling_penalty_enabled=spelling_penalty_enabled,
             ),
         ),
     )
@@ -76,6 +86,7 @@ async def _run_voice_bot(
         mode=mode,
         database_url=config.database_url,
         connection=connection,
+        session_length=session_length,
     )
     state = TurnState(
         config.database_url,
@@ -86,8 +97,23 @@ async def _run_voice_bot(
         connection,
         cognitive_state,
         mode,
+        session_length,
+        spelling_penalty_enabled,
     )
-    vad = VADProcessor(vad_analyzer=SileroVADAnalyzer())
+    vad_stop_secs = float(
+        os.environ.get(
+            "VAD_STOP_SECS",
+            "1.4" if mode in {"adhd-friendly", "dyslexia-friendly"} else "1.1",
+        )
+    )
+    audio_idle_timeout = float(
+        os.environ.get(
+            "AUDIO_IDLE_TIMEOUT_SECS",
+            "2.0" if mode in {"adhd-friendly", "dyslexia-friendly"} else "1.6",
+        )
+    )
+    vad_analyzer = SileroVADAnalyzer(params=VADParams(stop_secs=vad_stop_secs))
+    vad = VADProcessor(vad_analyzer=vad_analyzer)
     user_recorder = UserTurnRecorder(state)
     adaptive_prompt = AdaptivePromptProcessor(
         config.database_url,
@@ -98,17 +124,19 @@ async def _run_voice_bot(
         level,
         mode,
         tts_speed,
+        session_length,
+        spelling_penalty_enabled,
         cognitive_state,
     )
     agent_recorder = AgentTurnRecorder(state)
     audio_recorder = AudioTurnRecorder(state)
 
-    from pipecat.processors.aggregators.llm_context import LLMContext
-
     context = LLMContext()
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=vad_analyzer, audio_idle_timeout=audio_idle_timeout
+        ),
     )
     pipeline = Pipeline(
         [
@@ -145,7 +173,11 @@ async def _run_voice_bot(
                 "event_type": "mode_selected",
                 "reason": reason,
                 "mode": mode,
-                "metrics": {"tts_speed": tts_speed},
+                "metrics": {
+                    "tts_speed": tts_speed,
+                    "session_length": session_length,
+                    "spelling_penalty_enabled": spelling_penalty_enabled,
+                },
             }
         )
         await log_adaptation_event(
@@ -155,7 +187,11 @@ async def _run_voice_bot(
             mode,
             "mode_selected",
             reason,
-            {"tts_speed": tts_speed},
+            {
+                "tts_speed": tts_speed,
+                "session_length": session_length,
+                "spelling_penalty_enabled": spelling_penalty_enabled,
+            },
         )
         await task.queue_frames([LLMRunFrame()])
 
@@ -175,6 +211,8 @@ async def run_voice_bot(
     learner_id: str = "demo-learner",
     mode: str = "standard",
     tts_speed: float = 1.0,
+    session_length: str = "standard",
+    spelling_penalty_enabled: bool = True,
 ) -> None:
     """Run the voice bot and turn failures into a browser-safe event."""
     try:
@@ -192,7 +230,15 @@ async def run_voice_bot(
                 )
                 return
             await _run_voice_bot(
-                connection, config, language, level, learner_id, mode, tts_speed
+                connection,
+                config,
+                language,
+                level,
+                learner_id,
+                mode,
+                tts_speed,
+                session_length,
+                spelling_penalty_enabled,
             )
     except Exception:
         logger.exception("voice_pipeline_failed learner_id=%s", learner_id)

@@ -147,7 +147,7 @@ async def review_item(
                 UPDATE practice_items
                 SET fsrs_state = $1, fsrs_step = $2, difficulty = $3, stability = $4,
                     last_review = $5, due_date = $6, review_count = review_count + 1,
-                    lapses = lapses + $7, updated at = NOW()
+                    lapses = lapses + $7, updated_at = NOW()
                 WHERE id = $8 AND learner_id = $9
                 """,
                 update["fsrs_state"],

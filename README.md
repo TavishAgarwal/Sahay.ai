@@ -1,6 +1,6 @@
 # Sahay.ai
 
-Sahay.ai is an inclusive AI language-learning tutor for the Track 05 hackathon. It combines a low-latency Pipecat voice loop with structured feedback, adaptive pacing, learning-preference modes, FSRS practice scheduling, and a DPDP-aware onboarding design. The product language is intentionally bounded: it is **designed with DPDP Section 9 in mind**, not presented as legally reviewed or fully DPDP compliant.
+Sahay.ai is an inclusive AI language-learning tutor. It combines a low-latency Pipecat voice loop with structured feedback, adaptive pacing, learning-preference modes, FSRS practice scheduling, and a DPDP-aware onboarding design. The product language is intentionally bounded: it is **designed with DPDP Section 9 in mind**, not presented as legally reviewed or fully DPDP compliant.
 
 ## Repository layout
 
@@ -73,6 +73,7 @@ PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_compliance.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_cognitive_load.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_proficiency.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_fsrs_week.py
+PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_regression_contracts.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/demo_readiness.py
 ```
 

@@ -17,7 +17,7 @@ from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 
 from src.practice.repository import create_practice_item
 from src.voice.cognitive_load import CognitiveLoadState
-from src.voice.correction import Correction, detect_correction
+from src.voice.correction import Correction, detect_correction, syllabify_text
 from src.voice.proficiency import record_result
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,8 @@ class TurnState:
         connection: SmallWebRTCConnection,
         cognitive_state: CognitiveLoadState,
         mode: str,
+        session_length: str,
+        spelling_penalty_enabled: bool,
     ) -> None:
         self.database_url = database_url
         self.learner_id = learner_id
@@ -43,6 +45,8 @@ class TurnState:
         self.connection = connection
         self.cognitive_state = cognitive_state
         self.mode = mode
+        self.session_length = session_length
+        self.spelling_penalty_enabled = spelling_penalty_enabled
         self.user_text = ""
         self.started_at: datetime | None = None
         self.started_monotonic: float | None = None
@@ -66,6 +70,7 @@ class TurnState:
                 text,
                 self.language,
                 self.mode,
+                self.spelling_penalty_enabled,
             )
         except Exception:
             logger.exception("correction_detection_failed learner_id=%s", self.learner_id)
@@ -100,7 +105,7 @@ class TurnState:
                     {
                         "type": "sahay.pronunciation_scaffold",
                         "text": correction.corrected,
-                        "syllables": correction.corrected.split(),
+                        "syllables": syllabify_text(correction.corrected),
                     }
                 )
 

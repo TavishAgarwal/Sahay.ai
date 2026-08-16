@@ -112,7 +112,10 @@ CREATE TABLE IF NOT EXISTS consent_records (
 CREATE OR REPLACE FUNCTION prevent_consent_record_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
-    RAISE EXCEPTION 'consent_records are immutable';
+    IF TG_OP = 'DELETE' AND current_setting('sahay.allow_consent_delete', true) = 'on' THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'consent_records are immutable outside the account-deletion transaction';
 END;
 $$ LANGUAGE plpgsql;
 
@@ -124,7 +127,7 @@ CREATE TRIGGER consent_records_immutable_update
 CREATE TABLE IF NOT EXISTS maturity_transitions (
     id BIGSERIAL PRIMARY KEY,
     learner_id TEXT NOT NULL,
-    detecte    detecte    detecte    detecte    d),
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     previous_is_minor BOOLEAN NOT NULL DEFAULT TRUE,
     current_is_minor BOOLEAN NOT NULL DEFAULT FALSE,
     production_action TEXT NOT NULL DEFAULT 'prompt_adult_to_ratify_or_delete_historical_data'
@@ -140,5 +143,7 @@ CREATE TABLE IF NOT EXISTS tracking_events (
 
 CREATE INDEX IF NOT EXISTS consent_records_learner_recorded_at_idx
     ON consent_records (learner_id, recorded_at);
+CREATE INDEX IF NOT EXISTS adaptation_events_learner_occurred_at_idx
+    ON adaptation_events (learner_id, occurred_at);
 CREATE INDEX IF NOT EXISTS maturity_transitions_learner_detected_at_idx
     ON maturity_transitions (learner_id, detected_at);

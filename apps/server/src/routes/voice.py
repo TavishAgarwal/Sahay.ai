@@ -7,8 +7,10 @@ from pipecat.transports.smallwebrtc.request_handler import (
     SmallWebRTCRequest,
     SmallWebRTCRequestHandler,
 )
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from src.security.authorization import get_eligible_profile
+from src.security.session import LearnerId
 from src.voice.config import VoiceConfig
 from src.voice.pipeline import run_voice_bot
 
@@ -21,36 +23,58 @@ request_handler = SmallWebRTCRequestHandler(
 
 
 class VoiceOffer(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    sdp: str
-    type: str
-    pc_id: str | None = None
+    model_config = ConfigDict(extra="forbid")
+    sdp: str = Field(min_length=1, max_length=200_000)
+    type: str = Field(pattern="^(offer|answer)$", max_length=20)
+    pc_id: str | None = Field(default=None, max_length=200)
     restart_pc: bool | None = None
+    language: str | None = Field(default=None, max_length=80)
+    level: str | None = Field(default=None, max_length=40)
+    mode: str = Field(default="standard", max_length=40)
+    tts_speed: float = Field(default=1.0, ge=0.75, le=1.25)
+    session_length: str = Field(default="standard", max_length=20)
+    spelling_penalty_enabled: bool = True
 
 
 @router.post("/offer")
-async def offer(request: VoiceOffer, background_tasks: BackgroundTasks) -> dict[str, Any]:
-    async def start_bot(connection: SmallWebRTCConnection) -> None:
-        language = request.model_extra.get("language") if request.model_extra else None
-        level = request.model_extra.get("level") if request.model_extra else None
-        learner_id = (
-            request.model_extra.get("learner_id", "demo-learner")
-            if request.model_extra
-            else "demo-learner"
+async def offer(
+    request: VoiceOffer,
+    background_tasks: BackgroundTasks,
+    learner_id: LearnerId,
+) -> dict[str, Any]:
+    try:
+        eligible = await get_eligible_profile(config.database_url, learner_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Voice authorization is unavailable",
+        ) from exc
+    if eligible is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Complete the required age and consent steps before starting voice practice",
         )
-        mode = request.model_extra.get("mode", "standard") if request.model_extra else "standard"
-        if mode not in {"standard", "adhd-friendly", "dyslexia-friendly"}:
-            mode = "standard"
-        try:
-            tts_speed = float(
-                request.model_extra.get("tts_speed", 1.0) if request.model_extra else 1.0
-            )
-        except (TypeError, ValueError):
-            tts_speed = 1.0
-        tts_speed = min(1.25, max(0.75, tts_speed))
+    mode = (
+        request.mode
+        if request.mode in {"standard", "adhd-friendly", "dyslexia-friendly"}
+        else "standard"
+    )
+    session_length = (
+        request.session_length if request.session_length in {"micro", "standard"} else "standard"
+    )
+
+    async def start_bot(connection: SmallWebRTCConnection) -> None:
         background_tasks.add_task(
-            run_voice_bot, connection, config, language, level, learner_id, mode, tts_speed
+            run_voice_bot,
+            connection,
+            config,
+            request.language,
+            request.level,
+            learner_id,
+            mode,
+            request.tts_speed,
+            session_length,
+            request.spelling_penalty_enabled,
         )
 
     try:

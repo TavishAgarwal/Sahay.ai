@@ -1,22 +1,42 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ConsentStatus = Literal["not_required", "pending_parental_consent", "demo_verified"]
 
 
-class OnboardingRequest(BaseModel):
-    learner_id: str = Field(default="demo-learner", min_length=1, max_length=120)
+class SecureRequestModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class OnboardingRequest(SecureRequestModel):
     display_name: str = Field(default="", max_length=120)
     date_of_birth: date
     target_language: str = Field(default="English", min_length=1, max_length=80)
 
+    @field_validator("date_of_birth")
+    @classmethod
+    def validate_date_of_birth(cls, value: date) -> date:
+        if value > date.today():
+            raise ValueError("Date of birth cannot be in the future")
+        return value
 
-class ParentalConsentDemoRequest(BaseModel):
-    learner_id: str = Field(min_length=1, max_length=120)
+
+class ParentalConsentDemoRequest(SecureRequestModel):
     guardian_name: str = Field(min_length=1, max_length=120)
-    guardian_contact: str = Field(min_length=3, max_length=240)
+    guardian_contact: str = Field(min_length=1, max_length=32)
+
+    @field_validator("guardian_contact")
+    @classmethod
+    def validate_guardian_contact(cls, value: str) -> str:
+        digits = "".join(character for character in value if character.isdigit())
+        if len(digits) < 10:
+            raise ValueError("Invalid mobile number. Please enter at least 10 digits.")
+        if len(digits) > 15:
+            raise ValueError("Invalid mobile number. Please enter at most 15 digits.")
+        return value
+
     scope_description: str = Field(
         default=(
             "Voice conversation, learner corrections, proficiency state, and "
@@ -27,8 +47,7 @@ class ParentalConsentDemoRequest(BaseModel):
     )
 
 
-class TrackingEventRequest(BaseModel):
-    learner_id: str = Field(min_length=1, max_length=120)
+class TrackingEventRequest(SecureRequestModel):
     event_name: str = Field(min_length=1, max_length=120)
     payload: dict[str, object] = Field(default_factory=dict)
 

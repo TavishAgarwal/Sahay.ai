@@ -12,6 +12,7 @@ async def log_turn(
     agent_text: str,
     started_at: datetime,
     latency_ms: float,
+    learner_id: str = "demo-learner",
 ) -> None:
     """Backward-compatible basic turn logger."""
     try:
@@ -23,7 +24,7 @@ async def log_turn(
                     (learner_id, user_text, agent_text, occurred_at, round_trip_latency_ms)
                 VALUES ($1, $2, $3, $4, $5)
                 """,
-                "demo-learner",
+                learner_id,
                 user_text,
                 agent_text,
                 started_at.astimezone(UTC),

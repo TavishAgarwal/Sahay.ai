@@ -17,6 +17,8 @@ def main() -> None:
     schema = Path("apps/server/src/db/schema.sql").read_text()
     assert "CREATE TABLE IF NOT EXISTS consent_records" in schema
     assert "consent_records_immutable_update" in schema
+    assert "detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" in schema
+    assert "detecte    detecte" not in schema
     assert "CREATE TABLE IF NOT EXISTS learner_profiles" in schema
     print("DPDP-aware compliance checks passed")
 

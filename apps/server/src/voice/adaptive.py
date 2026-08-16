@@ -20,6 +20,8 @@ class AdaptivePromptProcessor(FrameProcessor):
         level: str | None,
         mode: str,
         tts_speed: float,
+        session_length: str,
+        spelling_penalty_enabled: bool,
         cognitive_state: CognitiveLoadState,
     ) -> None:
         super().__init__()
@@ -31,6 +33,8 @@ class AdaptivePromptProcessor(FrameProcessor):
         self.level = level
         self.mode = mode
         self.tts_speed = tts_speed
+        self.session_length = session_length
+        self.spelling_penalty_enabled = spelling_penalty_enabled
         self.cognitive_state = cognitive_state
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
@@ -65,11 +69,13 @@ class AdaptivePromptProcessor(FrameProcessor):
             profile = await get_profile(self.database_url, self.learner_id)
             instruction = self.config.system_prompt(
                 self.language,
-                self.level or profile.overall_level,
+                profile.overall_level,
                 profile.as_dict(),
                 self.mode,
                 snapshot.high_load,
                 self.tts_speed,
+                self.session_length,
+                self.spelling_penalty_enabled,
             )
             await self.push_frame(
                 LLMUpdateSettingsFrame(
