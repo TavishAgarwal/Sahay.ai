@@ -47,9 +47,13 @@ async def _run_voice_bot(
     session_length: str = "standard",
     spelling_penalty_enabled: bool = True,
 ) -> None:
-    """Run one bidirectional WebRTC conversation with Pipecat."""
-    if not config.stt_api_key or not config.llm_api_key:
-        raise RuntimeError("DEEPGRAM_API_KEY and OPENAI_API_KEY are required")
+    if (
+        not config.stt_api_key
+        or not config.llm_api_key
+        or config.stt_api_key.startswith("replace-")
+        or config.llm_api_key.startswith("replace-")
+    ):
+        raise RuntimeError("DEEPGRAM_API_KEY and OPENAI_API_KEY must be set in .env")
 
     selected_language = language or config.default_language
     transport = SmallWebRTCTransport(

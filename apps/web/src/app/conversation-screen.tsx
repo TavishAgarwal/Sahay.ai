@@ -282,7 +282,7 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
           const friendly = raw.includes("permission") || raw.includes("notallowed")
             ? "Microphone access was blocked. Allow microphone access in the browser and try again."
             : raw.includes("timeout") || raw.includes("timed out")
-              ? "The voice service took too long to respond. Please try the connection again."
+              ? "The voice service took too long to respond. Please try again."
               : "The voice connection needs attention. Please try again.";
           setError(friendly);
           setStatus("We can try reconnecting when you are ready.");
@@ -314,9 +314,9 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
         client.connect({
           webrtcRequestParams: {
             endpoint: voiceServerUrl,
-            headers: new Headers({
+            headers: {
               Authorization: `Bearer ${learnerProfileRef.current?.session_token ?? ""}`,
-            }),
+            },
             requestData: {
               language: "English with code-mixed Hinglish",
               level: profile.overall_level,
@@ -324,6 +324,7 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
               tts_speed: playbackSpeed,
               session_length: sessionLength,
               spelling_penalty_enabled: spellingPenaltyEnabled,
+              session_token: learnerProfileRef.current?.session_token ?? "",
             },
           },
         }),
@@ -333,7 +334,7 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
       void client.disconnect();
       const message = connectionError instanceof Error ? connectionError.message : "";
       const friendly = message === "VOICE_CONNECTION_TIMEOUT"
-        ? "The voice service took too long to respond. Please try again."
+        ? "The voice service took too long to respond. Please check your provider API keys and try again."
         : message.toLowerCase().includes("permission") || message.toLowerCase().includes("notallowed")
           ? "Microphone access was blocked. Allow it in the browser and try again."
           : "We could not start the voice session. Please check the connection and try again.";

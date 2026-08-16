@@ -1,7 +1,7 @@
 import logging
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Cookie, Header, HTTPException
 from pipecat.transports.smallwebrtc.connection import IceServer, SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.request_handler import (
     SmallWebRTCRequest,
@@ -10,7 +10,7 @@ from pipecat.transports.smallwebrtc.request_handler import (
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.security.authorization import get_eligible_profile
-from src.security.session import LearnerId
+from src.security.session import SESSION_COOKIE_NAME, resolve_token, verify_session_token
 from src.voice.config import VoiceConfig
 from src.voice.pipeline import run_voice_bot
 
@@ -23,7 +23,7 @@ request_handler = SmallWebRTCRequestHandler(
 
 
 class VoiceOffer(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
     sdp: str = Field(min_length=1, max_length=200_000)
     type: str = Field(pattern="^(offer|answer)$", max_length=20)
     pc_id: str | None = Field(default=None, max_length=200)
@@ -34,14 +34,23 @@ class VoiceOffer(BaseModel):
     tts_speed: float = Field(default=1.0, ge=0.75, le=1.25)
     session_length: str = Field(default="standard", max_length=20)
     spelling_penalty_enabled: bool = True
+    session_token: str | None = Field(default=None, max_length=1000)
 
 
 @router.post("/offer")
 async def offer(
     request: VoiceOffer,
     background_tasks: BackgroundTasks,
-    learner_id: LearnerId,
+    authorization: Annotated[str | None, Header()] = None,
+    session_cookie: Annotated[str | None, Cookie(alias=SESSION_COOKIE_NAME)] = None,
 ) -> dict[str, Any]:
+    token = resolve_token(authorization, session_cookie) or request.session_token
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication is required")
+    learner_id = verify_session_token(token)
+    if not learner_id:
+        raise HTTPException(status_code=401, detail="Session is invalid or expired")
+
     try:
         eligible = await get_eligible_profile(config.database_url, learner_id)
     except Exception as exc:
