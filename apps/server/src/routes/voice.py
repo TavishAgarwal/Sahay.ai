@@ -4,6 +4,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, BackgroundTasks, Cookie, Header, HTTPException
 from pipecat.transports.smallwebrtc.connection import IceServer, SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.request_handler import (
+    IceCandidate,
+    SmallWebRTCPatchRequest,
     SmallWebRTCRequest,
     SmallWebRTCRequestHandler,
 )
@@ -22,6 +24,19 @@ request_handler = SmallWebRTCRequestHandler(
 )
 
 
+class VoiceCandidate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    candidate: str
+    sdp_mid: str = ""
+    sdp_mline_index: int = 0
+
+
+class VoicePatch(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    pc_id: str = Field(min_length=1, max_length=200)
+    candidates: list[VoiceCandidate] = Field(default_factory=list)
+
+
 class VoiceOffer(BaseModel):
     model_config = ConfigDict(extra="ignore")
     sdp: str = Field(min_length=1, max_length=200_000)
@@ -35,6 +50,31 @@ class VoiceOffer(BaseModel):
     session_length: str = Field(default="standard", max_length=20)
     spelling_penalty_enabled: bool = True
     session_token: str | None = Field(default=None, max_length=1000)
+
+
+@router.patch("/offer")
+async def patch_offer(
+    request: VoicePatch,
+) -> dict[str, str]:
+    try:
+        patch_req = SmallWebRTCPatchRequest(
+            pc_id=request.pc_id,
+            candidates=[
+                IceCandidate(
+                    candidate=c.candidate,
+                    sdp_mid=c.sdp_mid,
+                    sdp_mline_index=c.sdp_mline_index,
+                )
+                for c in request.candidates
+            ],
+        )
+        await request_handler.handle_patch_request(patch_req)
+        return {"status": "ok"}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Failed to handle ICE candidates patch")
+        raise HTTPException(status_code=500, detail="Failed to process ICE candidates") from exc
 
 
 @router.post("/offer")

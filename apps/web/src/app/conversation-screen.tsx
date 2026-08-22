@@ -52,6 +52,10 @@ function transcriptText(payload: TranscriptPayload | string): string {
   return typeof payload === "string" ? payload : payload.text ?? "";
 }
 
+function label(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 export default function ConversationScreen({ learnerProfile }: { learnerProfile: ComplianceProfile }) {
   const clientRef = useRef<PipecatClient | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -68,7 +72,6 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [correction, setCorrection] = useState<Correction | null>(null);
-  const [correctionExpanded, setCorrectionExpanded] = useState(false);
   const [profile, setProfile] = useState<ProficiencyProfile>({
     overall_level: "intermediate",
     vocab_level: "intermediate",
@@ -138,10 +141,8 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
   }, [mode]);
 
   useEffect(() => {
-    if (!correction) return;
-    setCorrectionExpanded(mode === "adhd-friendly");
-    if (mode !== "adhd-friendly") return;
-    const timer = window.setTimeout(() => setCorrectionExpanded(false), 4500);
+    if (!correction || mode !== "adhd-friendly") return;
+    const timer = window.setTimeout(() => setCorrection(null), 5000);
     return () => window.clearTimeout(timer);
   }, [correction, mode]);
 
@@ -314,9 +315,9 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
         client.connect({
           webrtcRequestParams: {
             endpoint: voiceServerUrl,
-            headers: {
+            headers: new Headers({
               Authorization: `Bearer ${learnerProfileRef.current?.session_token ?? ""}`,
-            },
+            }),
             requestData: {
               language: "English with code-mixed Hinglish",
               level: profile.overall_level,
@@ -350,153 +351,255 @@ export default function ConversationScreen({ learnerProfile }: { learnerProfile:
   const segmentProgress = Math.min(100, (sessionElapsed / segmentDurationSeconds) * 100);
 
   return (
-    <main className="min-h-screen bg-transparent px-5 py-5 text-[var(--ink)] sm:px-8 sm:py-8">
-      <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-6xl flex-col gap-6 rounded-[2rem] border border-[var(--line)] bg-white/70 p-5 shadow-[0_24px_80px_rgba(57,48,120,0.12)] sm:gap-8 sm:p-9">
-        <header className="flex items-start justify-between gap-6">
+    <main className="min-h-screen bg-[#f8f7f3] px-4 py-4 text-[var(--ink)] sm:px-8 sm:py-8">
+      <div className="sahay-surface mx-auto flex min-h-[calc(100vh-2rem)] max-w-5xl flex-col justify-between rounded-[2.25rem] p-6 shadow-[0_12px_40px_rgba(23,23,53,0.08)] sm:p-10">
+        {/* Header */}
+        <header className="flex flex-col gap-5 border-b border-[var(--line)] pb-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.28em] text-[var(--purple)]">Sahay.ai</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl">Practice out loud.</h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-[var(--muted)]">
-              A calm conversation with a patient language tutor, shaped around your learning preferences.
-            </p>
-          </div>
-          <div className="flex flex-col items-end gap-2">
-            <span className="rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
-              English · {profile.overall_level}
-            </span>
-            <div className="flex items-center gap-3">
-              <Link href="/practice" className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]">Practice</Link>
-              <Link href="/dashboard" className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]">FSRS demo</Link>
-              <button type="button" onClick={() => setJudgeMode((current) => !current)} className={`text-xs font-medium ${judgeMode ? "text-[var(--purple-dark)]" : "text-[var(--muted)] hover:text-[var(--muted)]"}`} aria-pressed={judgeMode}>Judge mode</button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/"
+                aria-label="Go to Sahay.ai home"
+                title="Go to Sahay.ai home"
+                className="sahay-label text-[var(--purple)] transition-colors hover:text-[var(--purple-dark)] focus-visible:underline"
+              >
+                Sahay.ai
+              </Link>
+              <span className="text-xs text-[var(--muted)]">·</span>
+              <p className="sahay-label flex items-center gap-1.5 text-[var(--ink)]">
+                <span className={`h-2 w-2 rounded-full ${connected ? "bg-[#8de1c1] animate-pulse" : "bg-[var(--coral)]"}`} />
+                {connected ? "Session in progress" : "Today’s voice space"}
+              </p>
             </div>
+            <h1 className="mt-3 text-3xl font-black tracking-[-0.06em] sm:text-5xl">
+              Let’s practice together<span className="text-[var(--coral)]">.</span>
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)] sm:text-base">
+              A calm, patient conversation tailored to your pace. Speak naturally — Hinglish is welcome.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--muted)]">
+              <span className="rounded-full bg-[var(--yellow)]/40 px-3 py-1 text-[var(--ink)]">English</span>
+              <span className="rounded-full bg-[var(--mint)] px-3 py-1 text-[#27594e]">{profile.overall_level}</span>
+              <span className="rounded-full bg-[var(--lavender)]/50 px-3 py-1 text-[var(--purple-dark)]">Speak freely · No judgment</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard"
+                className="rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] shadow-sm transition hover:bg-slate-50"
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/practice"
+                className="rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--muted)] shadow-sm transition hover:text-[var(--ink)]"
+              >
+                Review Due
+              </Link>
+              <button
+                type="button"
+                onClick={() => setJudgeMode((current) => !current)}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                  judgeMode ? "bg-[#6657e8] text-white" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+                aria-pressed={judgeMode}
+              >
+                Judge
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setShowSettings((current) => !current)}
-              className="text-xs font-medium text-[var(--purple-dark)] underline-offset-4 hover:underline"
+              className="text-xs font-bold text-[var(--purple-dark)] underline-offset-4 hover:underline"
             >
-              {showSettings ? "Hide preferences" : "Learning preferences"}
+              {showSettings ? "Hide preferences" : "Learning preferences ⚙"}
             </button>
           </div>
         </header>
 
         {showSettings ? (
-          <section className="rounded-2xl border border-[var(--line)] bg-white p-5 text-sm">
+          <section className="rounded-2xl border border-[var(--line)] bg-white p-5 text-sm shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="font-semibold text-[var(--ink)]">Conversation settings</h2>
-                <p className="mt-1 text-[var(--muted)]">Choose the style that feels most useful. Changes apply when you start the next session.</p>
+                <h2 className="font-bold text-[var(--ink)]">Conversation Settings</h2>
+                <p className="mt-1 text-xs text-[var(--muted)]">Choose the style that feels most useful. Changes apply when you start the next session.</p>
               </div>
-              <span className="text-xs text-[#9898ae]">Learning preferences</span>
+              <span className="text-xs font-bold text-[#9898ae]">Preferences</span>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-5">
-              <label className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">How you like to learn</span>
-                <select value={mode} onChange={(event) => setMode(event.target.value as Mode)} className="w-full rounded-xl border border-[var(--line)] bg-transparent px-3 py-2 text-[var(--ink)]">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--muted)]">How you like to learn</span>
+                <select value={mode} onChange={(event) => setMode(event.target.value as Mode)} className="w-full rounded-xl border border-[var(--line)] bg-slate-50 px-3 py-2 text-xs font-bold text-[var(--ink)]">
                   <option value="standard">Standard</option>
                   <option value="adhd-friendly">Short-step learning</option>
-                  <option value="dyslexia-friendly">Audio-supported learning</option>
+                  <option value="dyslexia-friendly">Audio-supported</option>
                 </select>
               </label>
-              <label className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">TTS playback speed</span>
-                <select value={playbackSpeed} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="w-full rounded-xl border border-[var(--line)] bg-transparent px-3 py-2 text-[var(--ink)]">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--muted)]">TTS playback speed</span>
+                <select value={playbackSpeed} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="w-full rounded-xl border border-[var(--line)] bg-slate-50 px-3 py-2 text-xs font-bold text-[var(--ink)]">
                   <option value="0.8">0.8× slower</option>
                   <option value="0.9">0.9×</option>
                   <option value="1">1.0× natural</option>
                   <option value="1.1">1.1×</option>
                 </select>
               </label>
-              <label className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Text density</span>
-                <select value={textDensity} onChange={(event) => setTextDensity(event.target.value as TextDensity)} className="w-full rounded-xl border border-[var(--line)] bg-transparent px-3 py-2 text-[var(--ink)]">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Text density</span>
+                <select value={textDensity} onChange={(event) => setTextDensity(event.target.value as TextDensity)} className="w-full rounded-xl border border-[var(--line)] bg-slate-50 px-3 py-2 text-xs font-bold text-[var(--ink)]">
                   <option value="comfortable">Comfortable</option>
                   <option value="compact">Compact</option>
                 </select>
               </label>
-              <label className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Session length</span>
-                <select value={sessionLength} onChange={(event) => setSessionLength(event.target.value as SessionLength)} className="w-full rounded-xl border border-[var(--line)] bg-transparent px-3 py-2 text-[var(--ink)]">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Session length</span>
+                <select value={sessionLength} onChange={(event) => setSessionLength(event.target.value as SessionLength)} className="w-full rounded-xl border border-[var(--line)] bg-slate-50 px-3 py-2 text-xs font-bold text-[var(--ink)]">
                   <option value="micro">Micro · 2 minutes</option>
                   <option value="standard">Standard · 3+ minutes</option>
                 </select>
               </label>
-              <label className="flex items-end gap-3 pb-2 text-[var(--muted)]">
-                <input type="checkbox" checked={spellingPenaltyEnabled} onChange={(event) => setSpellingPenaltyEnabled(event.target.checked)} className="h-4 w-4 rounded border-[var(--line)] bg-white accent-[var(--purple)]" />
-                <span>
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Spelling scoring</span>
-                  <span className="block text-xs text-[#9898ae]">{spellingPenaltyEnabled ? "On" : "Off"} · spelling-only errors are {spellingPenaltyEnabled ? "considered" : "ignored"}</span>
-                </span>
+              <label className="flex items-center gap-2.5 pt-4 text-[var(--muted)]">
+                <input type="checkbox" checked={spellingPenaltyEnabled} onChange={(event) => setSpellingPenaltyEnabled(event.target.checked)} className="h-4 w-4 rounded border-[var(--line)] accent-[var(--purple)]" />
+                <span className="text-xs font-bold">Spelling scoring</span>
               </label>
             </div>
           </section>
         ) : null}
 
         {judgeMode ? (
-          <section className="rounded-xl border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-left text-xs text-[var(--ink)]/80" aria-label="Judge mode demo telemetry">
-            <div className="flex flex-wrap items-center justify-between gap-3"><strong>Judge mode active</strong><span>Alt+J toggles this view</span></div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3"><span>Last full-turn latency: <strong>{lastLatencyMs === null ? "waiting" : `${lastLatencyMs.toFixed(0)} ms`}</strong></span><span>Hinglish cue: <strong>enabled</strong></span><span>Network cue: <strong>reconnect-safe</strong></span></div>
-            <p className="mt-2 text-[var(--ink)]/80/70">Demo cues: pause before speaking, add “uh… actually…” once, then open the FSRS demo. <Link href="/roadmap" className="underline underline-offset-2">Roadmap boundaries</Link></p>
+          <section className="rounded-xl border border-sky-300/30 bg-sky-50 px-4 py-3 text-left text-xs text-[var(--ink)]/80" aria-label="Judge mode demo telemetry">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <strong>Judge mode active</strong>
+              <span>Alt+J toggles this view</span>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <span>Last full-turn latency: <strong>{lastLatencyMs === null ? "waiting" : `${lastLatencyMs.toFixed(0)} ms`}</strong></span>
+              <span>Hinglish bridge: <strong>active</strong></span>
+              <span>Connection: <strong>WebRTC</strong></span>
+            </div>
           </section>
         ) : null}
+
         {adaptationNotice ? (
-          <div className="rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-sm text-[var(--ink)]/80" role="status">
+          <div className="rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-sm text-[var(--ink)]/80 shadow-sm" role="status">
             {adaptationNotice}
           </div>
         ) : null}
 
         {breakPrompt ? (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-sm text-[var(--muted)]" role="status">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-sm text-[var(--muted)] shadow-sm" role="status">
             <span>{breakPrompt}</span>
-            <button type="button" onClick={() => setBreakPrompt(null)} className="shrink-0 rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-white">Dismiss</button>
+            <button type="button" onClick={() => setBreakPrompt(null)} className="shrink-0 rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-slate-50">Dismiss</button>
           </div>
         ) : null}
 
-        <section className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="relative mb-8 flex h-64 w-64 items-center justify-center">
-            <div className={`absolute inset-0 rounded-full border border-[var(--line)] ${listening || speaking ? "animate-pulse bg-white" : ""}`} />
-            <div className="absolute inset-6 rounded-full border border-[var(--line)] bg-white" />
-            <button type="button" aria-label={connected ? "End conversation" : "Start conversation"} onClick={toggleConversation} className={`relative z-10 flex h-36 w-36 items-center justify-center rounded-full text-sm font-semibold transition duration-200 active:scale-[0.97] ${connected ? "bg-[var(--purple)] text-[var(--ink)] shadow-[0_16px_36px_rgba(101,88,245,0.3)]" : "bg-[var(--yellow)] text-[var(--ink)] shadow-[0_0_70px_rgba(248,250,252,0.12)] hover:bg-white"}`}>
-              {connected ? "End" : "Tap to talk"}
+        {/* Central Interactive Voice Orb Section */}
+        <section className="flex flex-1 flex-col items-center justify-center py-8 text-center sm:py-12">
+          <p className="sahay-label mb-6 text-[var(--purple)]">
+            {connected ? (speaking ? "Sahay is speaking…" : listening ? "I’m listening to you…" : "Conversation is live") : "Ready when you are"}
+          </p>
+
+          <div className="relative mb-8 flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72">
+            <div className={`absolute inset-0 rounded-full border-2 border-[var(--purple)]/20 ${listening || speaking ? "animate-ping opacity-25" : "bg-[var(--yellow)]/10"}`} />
+            <div className={`absolute inset-4 rounded-full border border-[var(--coral)]/30 ${listening || speaking ? "scale-105" : ""} transition-transform duration-300`} />
+            <div className="absolute inset-10 rounded-full bg-gradient-to-tr from-[#6657e8]/20 via-[#ffd45a]/20 to-[#ff806b]/20 blur-xl" />
+
+            <button
+              type="button"
+              aria-label={connected ? "End conversation" : "Start conversation"}
+              onClick={toggleConversation}
+              className={`relative z-10 flex h-40 w-40 flex-col items-center justify-center rounded-full text-sm font-black transition duration-200 active:scale-95 sm:h-44 sm:w-44 ${
+                connected
+                  ? "bg-[#6657e8] text-white shadow-[0_16px_40px_rgba(102,87,232,0.35)] hover:bg-[#5546d6]"
+                  : "bg-[#ffd45a] text-[var(--ink)] shadow-[0_18px_42px_rgba(255,212,90,0.35)] hover:-translate-y-1 hover:bg-[#ffe17b]"
+              }`}
+            >
+              <span className="text-3xl">{connected ? "◼" : "✦"}</span>
+              <span className="mt-1">{connected ? "End session" : "Start speaking"}</span>
+              <span className="mt-0.5 text-xs font-semibold opacity-80">{connected ? "Tap to finish" : "Speak freely →"}</span>
             </button>
           </div>
+
+          {/* Sound wave bars */}
           <div className="flex h-12 items-end justify-center gap-1.5" aria-hidden="true">
-            {[18, 30, 45, 24, 38, 56, 28, 42, 20, 34, 48, 26, 39].map((height, index) => (
-              <span key={index} className={`w-1 rounded-full bg-[var(--coral)] transition-all duration-300 ${listening || speaking ? "animate-pulse" : "opacity-40"}`} style={{ height: `${height}px`, animationDelay: `${index * 80}ms` }} />
+            {[18, 32, 48, 26, 40, 58, 30, 44, 22, 36, 50, 28, 42].map((height, index) => (
+              <span
+                key={index}
+                className={`w-1.5 rounded-full bg-gradient-to-t from-[var(--purple)] to-[var(--coral)] transition-all duration-300 ${
+                  listening || speaking ? "animate-pulse" : "opacity-30"
+                }`}
+                style={{ height: `${height}px`, animationDelay: `${index * 75}ms` }}
+              />
             ))}
           </div>
-          <p className="mt-5 text-sm text-[var(--muted)]" aria-live="polite">{status}</p>
-          {error ? <p className="mt-3 max-w-md text-sm text-[#b65343]">{error}</p> : null}
+
+          <p className="mt-6 text-sm font-bold text-[var(--muted)]" aria-live="polite">{status}</p>
+          {error ? <p className="mt-3 max-w-md text-sm font-semibold text-[#b65343]">{error}</p> : null}
+
           {mode === "adhd-friendly" && connected ? (
             <div className="mt-8 w-full max-w-sm" aria-label="Current practice segment progress">
-              <div className="mb-2 flex justify-between text-xs text-[#9898ae]"><span>Current practice segment</span><span>Short break prompt around three minutes</span></div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-[var(--coral)] transition-all" style={{ width: `${segmentProgress}%` }} /></div>
+              <div className="mb-2 flex justify-between text-xs font-bold text-[#9898ae]">
+                <span>Practice Segment</span>
+                <span>Break prompt around 3 min</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-full rounded-full bg-[var(--coral)] transition-all duration-300" style={{ width: `${segmentProgress}%` }} />
+              </div>
             </div>
           ) : null}
         </section>
 
-        <footer className="space-y-5">
-          <label className="flex items-center justify-center gap-3 text-sm text-[var(--muted)]">
-            <input type="checkbox" checked={showTranscript} onChange={(event) => setShowTranscript(event.target.checked)} className="h-4 w-4 rounded border-[var(--line)] bg-white accent-[var(--purple)]" />
-            Show text transcript
-          </label>
+        {/* Footer & Feedback Cards */}
+        <footer className="space-y-5 border-t border-[var(--line)] pt-6">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowTranscript((current) => !current)}
+              aria-expanded={showTranscript}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-white px-5 py-2 text-xs font-bold text-[var(--ink)] shadow-sm transition hover:border-[var(--purple)]/40 hover:text-[var(--purple-dark)]"
+            >
+              <span>{showTranscript ? "Hide Transcript" : "Show Transcript"}</span>
+              <span className={`transition-transform duration-200 ${showTranscript ? "rotate-180" : ""}`}>⌄</span>
+            </button>
+          </div>
+
           {showTranscript ? (
-            <div className={`space-y-3 overflow-y-auto rounded-2xl border border-[var(--line)] bg-white p-5 text-left ${densityClasses}`}>
-              {transcript.length === 0 ? <p className="text-[#9898ae]">Your conversation will appear here.</p> : transcript.map((line, index) => (
-                <p key={`${line.role}-${index}`} className="leading-6 text-[var(--muted)]"><span className="mr-2 font-semibold text-[var(--purple)]">{line.role === "learner" ? "You" : "Tutor"}</span>{line.text}</p>
-              ))}
+            <div className={`sahay-surface space-y-3 overflow-y-auto rounded-2xl p-5 text-left ${densityClasses}`}>
+              {transcript.length === 0 ? (
+                <p className="text-xs text-[#9898ae]">Your live conversation will appear here once you speak.</p>
+              ) : (
+                transcript.map((line, index) => (
+                  <p key={`${line.role}-${index}`} className="leading-6 text-[var(--ink)]">
+                    <span className={`mr-2 font-bold ${line.role === "learner" ? "text-[var(--purple)]" : "text-[#27594e]"}`}>
+                      {line.role === "learner" ? "You" : "Sahay"}:
+                    </span>
+                    {line.text}
+                  </p>
+                ))
+              )}
             </div>
           ) : null}
+
           {correction ? (
-            <details open={correctionExpanded} onToggle={(event) => setCorrectionExpanded(event.currentTarget.open)} className="rounded-2xl border border-[var(--line)] bg-white p-4 text-left text-sm">
-              <summary className="cursor-pointer font-medium text-[var(--purple-dark)]">Gentle correction · {correction.error_type}</summary>
-              <div className="mt-3 space-y-2 leading-6 text-[var(--muted)]">
-                <p><span className="font-semibold text-[var(--muted)]">You said:</span> {correction.original}</p>
-                <p><span className="font-semibold text-[var(--purple-dark)]">Try:</span> {correction.corrected}</p>
-                <p className="text-[var(--muted)]">{correction.explanation}</p>
+            <div className="rounded-2xl border border-[#ffd45a]/60 bg-[#fffdf5] p-5 text-left shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="sahay-label text-[#946200]">✦ Tiny Improvement · {label(correction.error_type)}</p>
+                <span className="text-xs font-bold text-[#946200]">Meaning was clear!</span>
               </div>
-            </details>
+              <div className="mt-3 space-y-2 text-sm leading-relaxed">
+                <p className="text-[var(--muted)]"><strong className="text-[var(--ink)]">You said:</strong> “{correction.original}”</p>
+                <p className="text-[var(--purple-dark)]"><strong className="text-[var(--ink)]">Try:</strong> “{correction.corrected}”</p>
+                <p className="text-xs text-[var(--muted)]">{correction.explanation}</p>
+              </div>
+            </div>
           ) : null}
-          <p className="text-center text-xs leading-5 text-[#9898ae]">Your microphone is used only while the conversation is connected.</p>
+
+          <p className="text-center text-xs text-[#9898ae]">
+            Microphone is active only while the session is connected · Private by design
+          </p>
         </footer>
       </div>
     </main>

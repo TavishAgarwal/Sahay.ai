@@ -9,29 +9,52 @@ const notBuilt = [
 
 export default function RoadmapPage() {
   return (
-    <main className="min-h-screen px-5 py-5 text-[var(--ink)] sm:px-8 lg:px-12">
-      <div className="mx-auto max-w-6xl rounded-[2rem] bg-white/65 p-5 shadow-[0_24px_80px_rgba(57,48,120,0.12)] backdrop-blur sm:p-9">
-        <nav className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 text-xl font-black tracking-[-0.06em]"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-[var(--purple)] text-white">S</span>sahay<span className="text-[var(--coral)]">.</span></Link>
-          <Link href="/" className="rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-bold text-white">Back to practice</Link>
+    <main className="min-h-screen bg-[#f8f7f3] px-4 py-4 text-[var(--ink)] sm:px-8 lg:px-12">
+      <div className="sahay-surface mx-auto max-w-5xl rounded-[2.25rem] p-6 shadow-[0_12px_40px_rgba(23,23,53,0.08)] sm:p-10">
+        <nav className="flex items-center justify-between border-b border-[var(--line)] pb-6">
+          <Link href="/" className="flex items-center gap-3 text-xl font-black tracking-[-0.06em]">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[var(--purple)] text-white">S</span>
+            sahay<span className="text-[var(--coral)]">.</span>
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard" className="rounded-full border border-[var(--line)] bg-white px-4 py-2 text-xs font-bold text-[var(--ink)] shadow-sm hover:bg-slate-50">
+              Dashboard
+            </Link>
+            <Link href="/" className="rounded-full bg-[var(--ink)] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[var(--purple)]">
+              Back to home
+            </Link>
+          </div>
         </nav>
-        <header className="max-w-3xl py-14">
-          <p className="mb-5 inline-flex rounded-full bg-[var(--yellow)] px-3 py-1.5 text-xs font-bold uppercase tracking-[0.18em]">A transparent build</p>
-          <h1 className="text-5xl font-black leading-[0.98] tracking-[-0.07em] sm:text-7xl">What is next for <span className="text-[var(--purple)]">Sahay?</span></h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-[var(--muted)]">A clear view of the edges of this hackathon demo—and the work still needed to make it production-ready.</p>
+
+        <header className="max-w-3xl py-12">
+          <p className="sahay-label mb-4 inline-flex rounded-full bg-[var(--yellow)] px-3 py-1.5 text-[var(--ink)]">
+            A Transparent Build
+          </p>
+          <h1 className="text-4xl font-black leading-[1.02] tracking-[-0.07em] sm:text-6xl">
+            What is next for <span className="text-[var(--purple)]">Sahay?</span>
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
+            A clear view of the edges of this hackathon demo—and the work still needed to make it production-ready.
+          </p>
         </header>
-        <section className="grid gap-5 sm:grid-cols-2">
+
+        <section className="grid gap-4 sm:grid-cols-2">
           {notBuilt.map(([title, copy, color], index) => (
-            <article key={title} className={`rounded-[2rem] p-7 ${color}`}>
+            <article key={title} className={`rounded-[1.75rem] p-7 shadow-sm ${color}`}>
               <p className="text-sm font-black opacity-60">0{index + 1}</p>
-              <h2 className="mt-12 text-2xl font-black tracking-tight">{title}</h2>
-              <p className="mt-3 leading-7 opacity-80">{copy}</p>
+              <h2 className="mt-8 text-xl font-black tracking-tight">{title}</h2>
+              <p className="mt-2 text-xs leading-relaxed opacity-85">{copy}</p>
             </article>
           ))}
         </section>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/" className="rounded-2xl bg-[var(--purple)] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200">Back to conversation →</Link>
-          <Link href="/dashboard" className="rounded-2xl border border-[var(--line)] bg-white px-5 py-3 text-sm font-bold hover:bg-[var(--purple)]/5">Open FSRS demo</Link>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-8">
+          <Link href="/" className="rounded-full bg-[#6657e8] px-6 py-3 text-xs font-black text-white shadow-md transition hover:bg-[#5546d6]">
+            Back to practice →
+          </Link>
+          <Link href="/dashboard" className="rounded-full border border-[var(--line)] bg-white px-5 py-3 text-xs font-bold text-[var(--ink)] shadow-sm hover:bg-slate-50">
+            Open Dashboard
+          </Link>
         </div>
       </div>
     </main>
