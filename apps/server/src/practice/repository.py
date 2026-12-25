@@ -2,7 +2,7 @@ import logging
 from datetime import UTC, date, datetime, time
 from typing import Any
 
-import asyncpg  # type: ignore[import-untyped]
+import asyncpg
 
 from src.practice.engine import review_card, serialize_card
 from src.voice.correction import Correction

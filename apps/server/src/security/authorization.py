@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import asyncpg  # type: ignore[import-untyped]
+import asyncpg
 
 
 async def get_eligible_profile(database_url: str, learner_id: str) -> dict[str, Any] | None:

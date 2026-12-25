@@ -41,6 +41,12 @@ Apply the schema using the PostgreSQL client available in the container or your 
 docker compose exec -T postgres psql -U sahay -d sahay < apps/server/src/db/schema.sql
 ```
 
+Optionally add sample practice items, so `/practice` and `/dashboard` have content before the first voice session. They belong to the shared demo learner, which is used without sign-in when `ALLOW_DEMO_CONSENT=true`:
+
+```bash
+PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/seed_practice_data.py
+```
+
 Run the backend in one terminal:
 
 ```bash
@@ -74,6 +80,8 @@ PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_cognitive_load.
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_proficiency.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_fsrs_week.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_regression_contracts.py
+PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_security_hardening.py
+PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_provider_limits.py
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/demo_readiness.py
 ```
 

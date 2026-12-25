@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-import asyncpg  # type: ignore[import-untyped]
+import asyncpg
 
 
 async def finalize_session(database_url: str, learner_id: str, session_id: str) -> dict[str, Any]:

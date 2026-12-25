@@ -50,7 +50,6 @@ export default function PracticeScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<PracticeItem | null>(null);
   const [submittedAnswer, setSubmittedAnswer] = useState<string>("");
-  const [wasCorrect, setWasCorrect] = useState<boolean>(false);
   const recognitionRef = useRef<Recognition | null>(null);
   const currentItem = items[currentIndex];
 
@@ -120,7 +119,6 @@ export default function PracticeScreen() {
     const submitted = answer.trim();
     setSubmittedAnswer(submitted);
     const isCorrect = normalise(submitted) === normalise(currentItem.correctAnswer);
-    setWasCorrect(isCorrect);
     try {
       const response = await fetchWithTimeout(`${apiBaseUrl}/api/practice/items/${currentItem.id}/review`, {
         method: "POST",

@@ -1,6 +1,7 @@
 """Offline security regression checks for the authenticated demo boundary."""
 
 import asyncio
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -53,7 +54,9 @@ def main() -> None:
     else:
         raise AssertionError("onboarding model accepted a future date of birth")
 
-    # 5. Endpoint authentication requirements
+    # 5. Endpoint authentication requirements. A local .env may switch on the shared demo
+    # learner, which skips sign-in, so turn it off to check the real boundary.
+    os.environ["ALLOW_DEMO_CONSENT"] = "false"
     client = TestClient(app)
     assert client.get("/api/compliance/profile").status_code == 401
     assert client.get("/api/practice/due").status_code == 401

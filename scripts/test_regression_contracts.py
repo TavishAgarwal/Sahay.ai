@@ -85,8 +85,8 @@ def main() -> None:
         {"overall_level": "advanced"},
         mode="standard",
     )
-    assert "at beginner" in beginner_prompt
-    assert "at advanced" in advanced_prompt
+    assert "proficiency level: beginner" in beginner_prompt
+    assert "proficiency level: advanced" in advanced_prompt
     assert beginner_prompt != advanced_prompt
 
     print("regression contracts passed: SQL, prompts, syllabification, and session preferences")

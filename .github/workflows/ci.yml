@@ -51,3 +51,12 @@ jobs:
         run: ruff check src
       - name: Type-check server
         run: mypy src
+      - name: Run offline tests
+        working-directory: .
+        env:
+          PYTHONPATH: apps/server
+        run: |
+          set -e
+          for test in compliance cognitive_load proficiency fsrs_week provider_limits regression_contracts security_hardening; do
+            python "scripts/test_$test.py"
+          done

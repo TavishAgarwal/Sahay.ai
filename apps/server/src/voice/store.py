@@ -1,7 +1,7 @@
 import logging
 from datetime import UTC, datetime
 
-import asyncpg  # type: ignore[import-untyped]
+import asyncpg
 
 logger = logging.getLogger(__name__)
 

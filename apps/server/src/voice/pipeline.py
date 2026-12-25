@@ -197,7 +197,6 @@ async def _run_voice_bot(
         ),
     )
 
-    @transport.event_handler("on_client_connected")
     async def on_client_connected(_transport: SmallWebRTCTransport, _client: object) -> None:
         logger.info("voice_client_connected learner_id=%s mode=%s", learner_id, mode)
         reason = "The learner selected this learning preference for the session."
@@ -229,10 +228,12 @@ async def _run_voice_bot(
         )
         await task.queue_frames([LLMRunFrame()])
 
-    @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(_transport: SmallWebRTCTransport, _client: object) -> None:
         logger.info("voice_client_disconnected learner_id=%s", learner_id)
         await task.cancel()
+
+    transport.add_event_handler("on_client_connected", on_client_connected)
+    transport.add_event_handler("on_client_disconnected", on_client_disconnected)
 
     await PipelineRunner().run(task)
 
