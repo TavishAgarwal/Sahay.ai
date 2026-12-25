@@ -8,7 +8,7 @@ from fsrs import Card, Rating, Scheduler
 def main() -> None:
     scheduler = Scheduler(enable_fuzzing=False)
     start = datetime(2026, 8, 16, 9, 0, tzinfo=UTC)
-    cards = [Card(card_id=index + 1) for index in range(3)]
+    cards = [Card(card_id=index + 1, due=start) for index in range(3)]
     snapshots: list[tuple[int, int, datetime, float | None, float | None]] = []
     ratings = [Rating.Again, Rating.Good, Rating.Easy]
 

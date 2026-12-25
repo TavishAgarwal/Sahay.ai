@@ -57,9 +57,7 @@ async def admitted_voice_session(learner_id: str) -> AsyncIterator[bool]:
 
     try:
         try:
-            await asyncio.wait_for(
-                _voice_sessions.acquire(), timeout=QUEUE_TIMEOUT_SECONDS
-            )
+            await asyncio.wait_for(_voice_sessions.acquire(), timeout=QUEUE_TIMEOUT_SECONDS)
         except TimeoutError:
             logger.warning("voice_session_capacity_timeout learner_id=%s", learner_id)
             yield False
@@ -82,9 +80,7 @@ async def admitted_voice_session(learner_id: str) -> AsyncIterator[bool]:
 async def admitted_correction_call() -> AsyncIterator[bool]:
     """Queue correction analysis separately from the primary tutor response."""
     try:
-        await asyncio.wait_for(
-            _correction_calls.acquire(), timeout=QUEUE_TIMEOUT_SECONDS
-        )
+        await asyncio.wait_for(_correction_calls.acquire(), timeout=QUEUE_TIMEOUT_SECONDS)
     except TimeoutError:
         logger.warning("correction_call_queue_timeout")
         yield False

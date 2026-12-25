@@ -166,6 +166,16 @@ class AgentTurnRecorder(FrameProcessor):
             self.state.agent_text = ""
         elif isinstance(frame, LLMTextFrame):
             self.state.agent_text += frame.text
+            try:
+                self.state.connection.send_app_message(
+                    {
+                        "type": "sahay.bot_transcript",
+                        "text": frame.text,
+                        "full_text": self.state.agent_text,
+                    }
+                )
+            except Exception:
+                pass
         await self.push_frame(frame, direction)
 
 
@@ -178,5 +188,14 @@ class AudioTurnRecorder(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, TTSStoppedFrame):
             self.state.cognitive_state.note_agent_finished()
+            try:
+                self.state.connection.send_app_message(
+                    {
+                        "type": "sahay.bot_turn_finished",
+                        "text": self.state.agent_text,
+                    }
+                )
+            except Exception:
+                pass
             await self.state.finish_agent_turn()
         await self.push_frame(frame, direction)

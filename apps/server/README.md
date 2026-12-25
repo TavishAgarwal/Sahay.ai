@@ -1,8 +1,8 @@
 # Sahay.ai voice server
 
-The server now exposes `POST /api/offer` for Pipecat Small WebRTC signaling and `GET /health` for liveness. Each connection runs a Pipecat pipeline with Silero VAD, Deepgram Flux STT, OpenAI Responses-compatible LLM service, and Deepgram Flux TTS. The default conversation is English at beginner level.
+The server exposes `POST /api/offer` for Pipecat Small WebRTC signaling and `GET /health` for liveness. Each connection runs a Pipecat pipeline with Silero VAD, Sarvam AI Saaras STT, OpenAI Responses-compatible LLM service, and Sarvam AI Bulbul TTS. The default conversation is English at beginner level with code-mixed Hinglish support.
 
-Copy the root `.env.example` to `.env` and provide `OPENAI_API_KEY` and `DEEPGRAM_API_KEY`. Start PostgreSQL with `docker compose up -d`, then run `uvicorn src.main:app --reload` from this directory using the project virtual environment.
+Copy the root `.env.example` to `.env` and provide `OPENAI_API_KEY` and `SARVAM_API_KEY`. Start PostgreSQL with `docker compose up -d`, then run `uvicorn src.main:app --reload` from this directory using the project virtual environment.
 
 ## Corrections and adaptive difficulty
 

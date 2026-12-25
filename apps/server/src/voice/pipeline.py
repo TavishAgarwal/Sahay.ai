@@ -14,9 +14,9 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
 )
 from pipecat.processors.audio.vad_processor import VADProcessor
-from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
-from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.sarvam.stt import SarvamSTTService
+from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TextAggregationMode
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
@@ -47,43 +47,65 @@ async def _run_voice_bot(
     session_length: str = "standard",
     spelling_penalty_enabled: bool = True,
 ) -> None:
-    if (
-        not config.stt_api_key
-        or not config.llm_api_key
-        or config.stt_api_key.startswith("replace-")
-        or config.llm_api_key.startswith("replace-")
-    ):
-        raise RuntimeError("DEEPGRAM_API_KEY and OPENAI_API_KEY must be set in .env")
+    if not config.stt_api_key or config.stt_api_key.startswith("replace-"):
+        raise RuntimeError("SARVAM_API_KEY must be set in .env")
 
     selected_language = language or config.default_language
     transport = SmallWebRTCTransport(
         webrtc_connection=connection,
         params=TransportParams(audio_in_enabled=True, audio_out_enabled=True),
     )
-    stt = DeepgramFluxSTTService(
+    stt = SarvamSTTService(
         api_key=config.stt_api_key,
-        settings=DeepgramFluxSTTService.Settings(min_confidence=0.3),
+        settings=SarvamSTTService.Settings(model=config.sarvam_stt_model),
     )
-    llm = OpenAILLMService(
-        api_key=config.llm_api_key,
-        settings=OpenAILLMService.Settings(
-            model=config.llm_model,
-            system_instruction=config.system_prompt(
-                selected_language,
-                level,
-                mode=mode,
-                tts_speed=tts_speed,
-                session_length=session_length,
-                spelling_penalty_enabled=spelling_penalty_enabled,
+    system_instruction = config.system_prompt(
+        selected_language,
+        level,
+        mode=mode,
+        tts_speed=tts_speed,
+        session_length=session_length,
+        spelling_penalty_enabled=spelling_penalty_enabled,
+    )
+    if config.is_openai_enabled:
+        llm = OpenAILLMService(
+            api_key=config.llm_api_key,
+            settings=OpenAILLMService.Settings(
+                model=config.llm_model,
+                system_instruction=system_instruction,
             ),
-        ),
-    )
-    tts = DeepgramFluxTTSService(
+        )
+        correction_client = AsyncOpenAI(api_key=config.llm_api_key)
+        correction_model = config.correction_model
+    else:
+        llm = OpenAILLMService(
+            api_key=config.stt_api_key,
+            base_url="https://api.sarvam.ai/v1",
+            default_headers={"api-subscription-key": config.stt_api_key},
+            settings=OpenAILLMService.Settings(
+                model="sarvam-105b-conversations",
+                system_instruction=system_instruction,
+            ),
+        )
+        correction_client = AsyncOpenAI(
+            api_key=config.stt_api_key,
+            base_url="https://api.sarvam.ai/v1",
+        )
+        correction_model = "sarvam-105b-conversations"
+
+    is_hindi = "hindi" in selected_language.lower() or selected_language.lower().startswith("hi")
+    tts_lang = "hi-IN" if is_hindi else "en-IN"
+    tts = SarvamTTSService(
         api_key=config.stt_api_key,
-        settings=DeepgramFluxTTSService.Settings(voice=config.tts_voice_id),
+        sample_rate=22050,
+        settings=SarvamTTSService.Settings(
+            model=config.sarvam_tts_model,
+            voice=config.tts_voice_id,
+            language=tts_lang,
+            pace=tts_speed if tts_speed != 1.0 else None,
+        ),
         text_aggregation_mode=TextAggregationMode.SENTENCE,
     )
-    correction_client = AsyncOpenAI(api_key=config.llm_api_key)
     cognitive_state = CognitiveLoadState(
         session_id=f"{learner_id}-{id(connection)}",
         learner_id=learner_id,
@@ -97,7 +119,7 @@ async def _run_voice_bot(
         learner_id,
         selected_language,
         correction_client,
-        config.correction_model,
+        correction_model,
         connection,
         cognitive_state,
         mode,
@@ -107,16 +129,23 @@ async def _run_voice_bot(
     vad_stop_secs = float(
         os.environ.get(
             "VAD_STOP_SECS",
-            "1.4" if mode in {"adhd-friendly", "dyslexia-friendly"} else "1.1",
+            "1.1" if mode in {"adhd-friendly", "dyslexia-friendly"} else "0.7",
         )
     )
     audio_idle_timeout = float(
         os.environ.get(
             "AUDIO_IDLE_TIMEOUT_SECS",
-            "2.0" if mode in {"adhd-friendly", "dyslexia-friendly"} else "1.6",
+            "1.2" if mode in {"adhd-friendly", "dyslexia-friendly"} else "0.6",
         )
     )
-    vad_analyzer = SileroVADAnalyzer(params=VADParams(stop_secs=vad_stop_secs))
+    vad_analyzer = SileroVADAnalyzer(
+        params=VADParams(
+            confidence=0.85,
+            start_secs=0.35,
+            stop_secs=vad_stop_secs,
+            min_volume=0.7,
+        )
+    )
     vad = VADProcessor(vad_analyzer=vad_analyzer)
     user_recorder = UserTurnRecorder(state)
     adaptive_prompt = AdaptivePromptProcessor(
@@ -139,15 +168,16 @@ async def _run_voice_bot(
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
-            vad_analyzer=vad_analyzer, audio_idle_timeout=audio_idle_timeout
+            vad_analyzer=vad_analyzer,
+            audio_idle_timeout=audio_idle_timeout,
         ),
     )
     pipeline = Pipeline(
         [
             transport.input(),
             vad,
-            user_recorder,
             stt,
+            user_recorder,
             adaptive_prompt,
             user_aggregator,
             llm,
@@ -163,7 +193,7 @@ async def _run_voice_bot(
         params=PipelineParams(
             enable_metrics=True,
             enable_usage_metrics=True,
-            audio_out_sample_rate=24000,
+            audio_out_sample_rate=22050,
         ),
     )
 

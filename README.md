@@ -24,7 +24,7 @@ From the repository root, create a local environment file and fill in the provid
 cp .env.example .env
 ```
 
-At minimum, configure `OPENAI_API_KEY`, `DEEPGRAM_API_KEY`, `DATABASE_URL`, `DEEPGRAM_VOICE_ID`, `NEXT_PUBLIC_VOICE_SERVER_URL`, `NEXT_PUBLIC_API_BASE_URL`, and `WEB_ORIGIN`. Never commit `.env` or paste provider keys into source files.
+At minimum, configure `OPENAI_API_KEY`, `SARVAM_API_KEY`, `DATABASE_URL`, `SARVAM_VOICE_ID`, `NEXT_PUBLIC_VOICE_SERVER_URL`, `NEXT_PUBLIC_API_BASE_URL`, and `WEB_ORIGIN`. Never commit `.env` or paste provider keys into source files.
 
 Start PostgreSQL and install dependencies:
 
@@ -77,7 +77,7 @@ PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/test_regression_cont
 PYTHONPATH=apps/server apps/server/.venv/bin/python scripts/demo_readiness.py
 ```
 
-The Hinglish STT harness is intentionally optional because it needs a real audio fixture and live Deepgram credentials:
+The Hinglish STT harness is intentionally optional because it needs a real audio fixture and live Sarvam AI credentials:
 
 ```bash
 HINGLISH_AUDIO_PATH=/path/to/fixture.wav \

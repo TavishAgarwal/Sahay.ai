@@ -113,34 +113,70 @@ async def detect_correction(
         "available; text alone cannot prove pronunciation. "
         "If there is no meaningful mistake, return error_type none and empty "
         "original and corrected fields. "
-        f"{mode_instruction} {spelling_instruction}"
+        f"{mode_instruction} {spelling_instruction} "
+        "Respond ONLY with a valid JSON object matching this schema:\n"
+        '{"error_type": "none"|"grammar"|"vocab"|"pronunciation", '
+        '"original": "<erroneous word/phrase>", '
+        '"corrected": "<corrected word/phrase>", '
+        '"explanation": "<short explanation>"}\n'
+        "Do not write any introductory or conversational text, output only the JSON object."
     )
     try:
         async with admitted_correction_call() as admitted:
             if not admitted:
                 logger.warning("correction_analysis_deferred")
                 return None
-            response = await client.chat.completions.create(
-                model=model,
-                temperature=0,
-                messages=[
-                    {"role": "system", "content": prompt},
-                    {"role": "user", "content": user_text},
-                ],
-                response_format={
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": "language_correction",
-                        "strict": True,
-                        "schema": CORRECTION_SCHEMA,
+            if model.startswith("gpt-"):
+                response = await client.chat.completions.create(
+                    model=model,
+                    temperature=0,
+                    messages=[
+                        {"role": "system", "content": prompt},
+                        {"role": "user", "content": user_text},
+                    ],
+                    response_format={
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": "language_correction",
+                            "strict": True,
+                            "schema": CORRECTION_SCHEMA,
+                        },
                     },
-                },
-            )
+                )
+            else:
+                response = await client.chat.completions.create(
+                    model=model,
+                    temperature=0,
+                    messages=[
+                        {"role": "system", "content": prompt},
+                        {"role": "user", "content": user_text},
+                    ],
+                )
         content = response.choices[0].message.content
         if not content:
             return None
-        payload = json.loads(content)
-        correction = Correction(**payload)
+        # Extract JSON object from content
+        match = re.search(r"\{[\s\S]*\}", content)
+        if not match:
+            return None
+        payload = json.loads(match.group(0))
+        error_type = str(payload.get("error_type", "none")).lower()
+        if "grammar" in error_type or "verb" in error_type or "tense" in error_type:
+            norm_type = "grammar"
+        elif "vocab" in error_type or "word" in error_type:
+            norm_type = "vocab"
+        elif "pronun" in error_type or "sound" in error_type:
+            norm_type = "pronunciation"
+        elif error_type in {"none", "no_error", "null", "false"}:
+            norm_type = "none"
+        else:
+            norm_type = "grammar"
+        correction = Correction(
+            error_type=norm_type,
+            original=str(payload.get("original", "")),
+            corrected=str(payload.get("corrected", "")),
+            explanation=str(payload.get("explanation", "")),
+        )
         return correction if correction.has_error else None
     except Exception:
         logger.exception("Correction detection failed")

@@ -40,15 +40,30 @@ export default function ConversationPage() {
           const data = (await res.json()) as ComplianceProfile;
           setProfile(data);
         } else {
-          setProfile({
-            learner_id: "demo-learner",
-            display_name: "Learner",
-            date_of_birth: "2000-01-01",
-            age: 25,
-            is_minor: false,
-            target_language: "English",
-            consent_status: "not_required",
+          // If no active session, provision demo onboarding so we have a valid session token & cookie
+          const onbRes = await fetchWithTimeout(`${apiBaseUrl}/api/compliance/onboarding`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              display_name: "Learner",
+              date_of_birth: "2000-01-01",
+              target_language: "English",
+            }),
           });
+          if (onbRes.ok) {
+            const data = (await onbRes.json()) as ComplianceProfile;
+            setProfile(data);
+          } else {
+            setProfile({
+              learner_id: "demo-learner",
+              display_name: "Learner",
+              date_of_birth: "2000-01-01",
+              age: 25,
+              is_minor: false,
+              target_language: "English",
+              consent_status: "not_required",
+            });
+          }
         }
       } catch {
         setProfile({

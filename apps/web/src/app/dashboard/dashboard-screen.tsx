@@ -99,16 +99,34 @@ export default function DashboardScreen() {
     const reviewed = items.reduce((sum, item) => sum + item.reviewCount, 0);
     const areas = new Set(items.map((item) => item.errorType));
     const latest = [...items].sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime())[0];
-    const estimatedStreak = Math.min(7, Math.max(1, Math.ceil(reviewed / 2)));
+    const estimatedStreak = items.length === 0 ? 0 : Math.min(7, Math.max(1, Math.ceil(reviewed / 2)));
     return { due, reviewed, areas, latest, estimatedStreak };
   }, [items]);
 
   const heroItem = derived.due[0] ?? derived.latest ?? items[0];
 
   const progressCards = [
-    { name: "Speaking", count: items.filter((item) => item.errorType === "pronunciation").length, bg: "bg-[#c7c3f7]", bar: "bg-[#6657e8]", desc: "Pronunciation & clarity" },
-    { name: "Listening", count: items.filter((item) => item.errorType === "grammar").length, bg: "bg-[#cbe8df]", bar: "bg-[#27594e]", desc: "Grammar & structure" },
-    { name: "Vocabulary", count: items.filter((item) => item.errorType === "vocab").length, bg: "bg-[#f39bd8]", bar: "bg-[#8b3d75]", desc: "Words & expressions" },
+    {
+      name: "Speaking",
+      count: items.filter((item) => item.errorType === "pronunciation").length,
+      bg: "bg-[#c7c3f7]",
+      bar: "bg-[#6657e8]",
+      desc: "Pronunciation & clarity",
+    },
+    {
+      name: "Listening",
+      count: items.filter((item) => item.errorType === "grammar").length,
+      bg: "bg-[#cbe8df]",
+      bar: "bg-[#27594e]",
+      desc: "Grammar & structure",
+    },
+    {
+      name: "Vocabulary",
+      count: items.filter((item) => item.errorType === "vocab").length,
+      bg: "bg-[#f39bd8]",
+      bar: "bg-[#8b3d75]",
+      desc: "Words & expressions",
+    },
   ];
 
   const learningPathSteps = [
@@ -209,34 +227,6 @@ export default function DashboardScreen() {
           <div className="sahay-surface mt-8 rounded-[1.75rem] p-10 text-center text-[var(--muted)]">
             Loading your practice space…
           </div>
-        ) : items.length === 0 ? (
-          <section className="mt-8 grid gap-8 rounded-[2rem] bg-[#171735] p-8 text-white shadow-[0_16px_40px_rgba(23,23,53,0.12)] sm:p-12 lg:grid-cols-[1.2fr_.8fr] lg:items-center">
-            <div>
-              <p className="sahay-label text-[#ffd45a]">A fresh beginning</p>
-              <h2 className="mt-4 max-w-xl text-3xl font-black tracking-[-0.05em] sm:text-5xl">
-                Your next good conversation starts here.
-              </h2>
-              <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/70 sm:text-base">
-                Start a voice conversation to create your first practice moment. We’ll bring the useful bits back when they are worth another try.
-              </p>
-              <Link
-                href="/conversation"
-                className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-[#ffd45a] px-6 py-3.5 text-sm font-black text-[var(--ink)] shadow-lg shadow-amber-900/20 transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-              >
-                Start a voice conversation <Icon name="arrow" className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="hidden min-h-44 items-center justify-center lg:flex">
-              <div className="relative grid h-40 w-40 place-items-center rounded-full border-2 border-[#c7c3f7]/50">
-                <div className="grid h-24 w-24 place-items-center rounded-full bg-[#6657e8] text-white shadow-xl shadow-indigo-950/40">
-                  <Icon name="mic" className="h-10 w-10" />
-                </div>
-                <span className="absolute -right-3 top-3 text-[#ff806b]">
-                  <Icon name="spark" />
-                </span>
-              </div>
-            </div>
-          </section>
         ) : (
           <>
             {/* Top Status & Spark Row */}
@@ -247,7 +237,7 @@ export default function DashboardScreen() {
                   <Icon name="spark" className="h-5 w-5 text-[var(--ink)]" />
                 </div>
                 <p className="mt-3 text-3xl font-black tracking-tight text-[var(--ink)]">
-                  {derived.estimatedStreak} days
+                  {derived.estimatedStreak} {derived.estimatedStreak === 1 ? "day" : "days"}
                 </p>
                 <p className="mt-1 text-xs font-bold text-[var(--ink)]/70">
                   {derived.reviewed} practice attempts recorded
@@ -265,11 +255,11 @@ export default function DashboardScreen() {
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/70">
                   <div
                     className="h-full rounded-full bg-[#27594e]"
-                    style={{ width: `${items.length ? Math.min(100, Math.round((derived.due.length / items.length) * 100)) : 0}%` }}
+                    style={{ width: `${items.length ? Math.min(100, Math.round((derived.due.length / items.length) * 100)) : 100}%` }}
                   />
                 </div>
                 <p className="mt-1 text-xs font-bold text-[#27594e]/80">
-                  {derived.due.length} of {items.length} moments ready to revisit
+                  {derived.due.length ? `${derived.due.length} moments ready to revisit` : "All caught up today!"}
                 </p>
               </div>
 
@@ -306,28 +296,30 @@ export default function DashboardScreen() {
                 <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-[#c7c3f7]/30" />
                 <div className="relative max-w-2xl">
                   <div className="flex items-center justify-between gap-4">
-                    <p className="sahay-label text-[#ffd45a]">Continue Practicing</p>
+                    <p className="sahay-label text-[#ffd45a]">
+                      {items.length > 0 ? "Continue Practicing" : "A Fresh Beginning"}
+                    </p>
                     <span className="rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white/90">
-                      {derived.due.length ? `${derived.due.length} to revisit` : "Ready when you are"}
+                      {derived.due.length ? `${derived.due.length} to revisit` : items.length > 0 ? "All caught up" : "Ready to begin"}
                     </span>
                   </div>
 
                   <h2 className="mt-6 max-w-xl text-3xl font-black leading-tight tracking-[-0.05em] sm:text-5xl">
-                    {heroItem ? heroItem.originalText : "Keep your conversational flow moving"}
+                    {heroItem ? heroItem.originalText : "Your next good conversation starts here."}
                   </h2>
 
                   <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/70">
                     {heroItem
                       ? `Practice focus · ${label(heroItem.errorType)} · ${heroItem.reviewCount} previous ${heroItem.reviewCount === 1 ? "try" : "tries"}`
-                      : "Speaking & Listening · 5 min session"}
+                      : "Start a voice conversation to create your first practice moment. We’ll bring the useful bits back when they are worth another try."}
                   </p>
 
                   <div className="mt-8 flex flex-wrap items-center gap-4">
                     <Link
-                      href="/practice"
+                      href={items.length > 0 ? "/practice" : "/conversation"}
                       className="group inline-flex items-center gap-2 rounded-2xl bg-[#ffd45a] px-6 py-3.5 text-sm font-black text-[var(--ink)] shadow-md transition hover:-translate-y-0.5 hover:bg-[#ffe17b]"
                     >
-                      Practice Due Items
+                      {items.length > 0 ? "Practice Due Items" : "Start a voice conversation"}
                       <Icon name="arrow" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </Link>
                     <Link
@@ -448,34 +440,34 @@ export default function DashboardScreen() {
                 </div>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {(derived.due.length ? derived.due : items).slice(0, 2).map((item) => (
-                    <article key={item.id} className="sahay-surface sahay-lift rounded-[1.5rem] p-6">
-                      <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 uppercase tracking-wider text-[10px]">
-                          {label(item.errorType)}
-                        </span>
-                        <span>{Math.round(item.retrievability * 100)}% remembered</span>
-                      </div>
-                      <h3 className="mt-4 line-clamp-2 font-black leading-snug text-[var(--ink)]">
-                        You practiced this recently — let’s try it once more.
-                      </h3>
-                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--muted)]">
-                        Try: <span className="font-semibold text-[var(--ink)]">{item.correctAnswer}</span>
-                      </p>
-                      <Link
-                        href="/practice"
-                        className="mt-5 inline-flex items-center gap-2 text-sm font-black text-[var(--purple)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--purple)]"
-                      >
-                        Practice again <Icon name="arrow" className="h-4 w-4" />
-                      </Link>
-                    </article>
-                  ))}
-
-                  {derived.due.length === 0 && items.length > 2 ? (
+                  {items.length === 0 ? (
                     <div className="col-span-2 rounded-[1.5rem] border border-[var(--line)] bg-white/70 p-6 text-sm text-[var(--muted)]">
-                      Nothing urgent today. Your recent practice moments are ready whenever you want a refresher.
+                      No practice moments to revisit yet. Have a voice conversation to automatically capture corrections!
                     </div>
-                  ) : null}
+                  ) : (
+                    (derived.due.length ? derived.due : items).slice(0, 2).map((item) => (
+                      <article key={item.id} className="sahay-surface sahay-lift rounded-[1.5rem] p-6">
+                        <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 uppercase tracking-wider text-[10px]">
+                            {label(item.errorType)}
+                          </span>
+                          <span>{Math.round(item.retrievability * 100)}% remembered</span>
+                        </div>
+                        <h3 className="mt-4 line-clamp-2 font-black leading-snug text-[var(--ink)]">
+                          You practiced this recently — let’s try it once more.
+                        </h3>
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--muted)]">
+                          Try: <span className="font-semibold text-[var(--ink)]">{item.correctAnswer}</span>
+                        </p>
+                        <Link
+                          href="/practice"
+                          className="mt-5 inline-flex items-center gap-2 text-sm font-black text-[var(--purple)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--purple)]"
+                        >
+                          Practice again <Icon name="arrow" className="h-4 w-4" />
+                        </Link>
+                      </article>
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -489,24 +481,30 @@ export default function DashboardScreen() {
                 </div>
 
                 <div className="mt-4 space-y-3">
-                  {items.slice(0, 3).map((item) => (
-                    <article key={item.id} className="sahay-surface flex items-center justify-between rounded-2xl p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#c7c3f7]/50 text-[var(--purple)]">
-                          <Icon name={item.errorType === "vocab" ? "book" : item.errorType === "pronunciation" ? "practice" : "progress"} className="h-4 w-4" />
+                  {items.length === 0 ? (
+                    <div className="rounded-2xl border border-[var(--line)] bg-white/70 p-4 text-xs text-[var(--muted)]">
+                      No recorded moments yet.
+                    </div>
+                  ) : (
+                    items.slice(0, 3).map((item) => (
+                      <article key={item.id} className="sahay-surface flex items-center justify-between rounded-2xl p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#c7c3f7]/50 text-[var(--purple)]">
+                            <Icon name={item.errorType === "vocab" ? "book" : item.errorType === "pronunciation" ? "practice" : "progress"} className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="line-clamp-1 text-xs font-bold text-[var(--ink)]">{item.originalText}</p>
+                            <p className="text-[11px] text-[var(--muted)]">
+                              {label(item.errorType)} · {item.reviewCount} {item.reviewCount === 1 ? "try" : "tries"}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="line-clamp-1 text-xs font-bold text-[var(--ink)]">{item.originalText}</p>
-                          <p className="text-[11px] text-[var(--muted)]">
-                            {label(item.errorType)} · {item.reviewCount} {item.reviewCount === 1 ? "try" : "tries"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-semibold text-[var(--muted)]">
-                        {new Date(item.dueDate).toLocaleDateString()}
-                      </span>
-                    </article>
-                  ))}
+                        <span className="text-[10px] font-semibold text-[var(--muted)]">
+                          {new Date(item.dueDate).toLocaleDateString()}
+                        </span>
+                      </article>
+                    ))
+                  )}
                 </div>
               </div>
             </section>

@@ -1,6 +1,7 @@
 from pipecat.frames.frames import Frame, LLMUpdateSettingsFrame, TranscriptionFrame
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.sarvam.llm import SarvamLLMService
 
 from src.voice.cognitive_load import CognitiveLoadState, log_adaptation_event
 from src.voice.config import VoiceConfig
@@ -15,7 +16,7 @@ class AdaptivePromptProcessor(FrameProcessor):
         database_url: str,
         learner_id: str,
         config: VoiceConfig,
-        llm: OpenAILLMService,
+        llm: OpenAILLMService | SarvamLLMService,
         language: str,
         level: str | None,
         mode: str,
@@ -77,9 +78,14 @@ class AdaptivePromptProcessor(FrameProcessor):
                 self.session_length,
                 self.spelling_penalty_enabled,
             )
+            settings_class = (
+                OpenAILLMService.Settings
+                if isinstance(self.llm, OpenAILLMService)
+                else SarvamLLMService.Settings
+            )
             await self.push_frame(
                 LLMUpdateSettingsFrame(
-                    delta=OpenAILLMService.Settings(system_instruction=instruction),
+                    delta=settings_class(system_instruction=instruction),
                     service=self.llm,
                 ),
                 direction,
